@@ -20,8 +20,8 @@ pub mod day_night;
 pub mod kodi;
 #[cfg(feature = "source-soloist")]
 pub mod soloist;
-#[cfg(feature = "source-steamlink")]
-pub mod steamlink;
+#[cfg(feature = "source-ssh")]
+pub mod ssh;
 #[cfg(feature = "source-timer")]
 pub mod timer;
 
@@ -120,8 +120,8 @@ pub async fn create_sources(
     let all = empty();
     #[cfg(feature = "source-kodi")]
     let all = all.chain(create_of_type(&source_config.kodi));
-    #[cfg(feature = "source-steamlink")]
-    let all = all.chain(create_of_type(&source_config.steamlink));
+    #[cfg(feature = "source-ssh")]
+    let all = all.chain(create_of_type(&source_config.ssh));
     #[cfg(feature = "source-soloist")]
     let all = all.chain(create_of_type(&source_config.soloist));
     #[cfg(feature = "source-timer")]

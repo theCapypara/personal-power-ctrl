@@ -129,9 +129,9 @@ pub struct MapOfSourceSettings {
     #[cfg(feature = "source-kodi")]
     #[serde(default)]
     pub kodi: Box<[crate::source::kodi::Settings]>,
-    #[cfg(feature = "source-steamlink")]
+    #[cfg(feature = "source-ssh")]
     #[serde(default)]
-    pub steamlink: Box<[crate::source::steamlink::Settings]>,
+    pub ssh: Box<[crate::source::ssh::Settings]>,
     #[cfg(feature = "source-soloist")]
     #[serde(default)]
     pub soloist: Box<[crate::source::soloist::Settings]>,

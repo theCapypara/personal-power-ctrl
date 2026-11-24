@@ -29,28 +29,30 @@ pub struct Settings {
     pub poll_interval_sec: PollInterval,
     /// Timeout in seconds.
     pub timeout_sec: u64,
+    /// The command to run and the check exit code from
+    pub command: String,
     #[serde(flatten)]
     base: SourceBaseSettings,
 }
 
 impl SourceSettings for Settings {
-    type Impl = SteamLinkSource;
+    type Impl = SshSource;
 
     fn base(&self) -> &SourceBaseSettings {
         &self.base
     }
 
     fn create_source(&self) -> Result<Self::Impl, Box<dyn Error>> {
-        SteamLinkSource::new(self.clone()).map_err(Into::into)
+        SshSource::new(self.clone()).map_err(Into::into)
     }
 }
 
-pub struct SteamLinkSource {
+pub struct SshSource {
     settings: Settings,
     requester: Requester<(), Result<bool, anyhow::Error>>,
 }
 
-impl SteamLinkSource {
+impl SshSource {
     fn new(settings: Settings) -> Result<Self, Infallible> {
         let (requester, responder) = bounded::<(), Result<bool, anyhow::Error>>(1);
         Self::ssh_thread(settings.clone(), responder);
@@ -60,7 +62,7 @@ impl SteamLinkSource {
         })
     }
 
-    #[instrument("source-steamlink:thread")]
+    #[instrument("source-ssh:thread")]
     fn ssh_thread(
         settings: Settings,
         responder: Responder<ReceivedRequest<(), Result<bool, anyhow::Error>>>,
@@ -73,13 +75,13 @@ impl SteamLinkSource {
                 let catch_result: Result<(), _> =
                     AssertUnwindSafe(async {
                         loop {
-                            debug!("Steam Link watcher thread receiving.");
+                            debug!("SSH watcher thread receiving.");
 
                             if let Ok(req) = responder.recv().await {
                                 let res_active: Result<bool, anyhow::Error> = make_ssh_session(settings.timeout_sec as _, &settings.host, &settings.user, &settings.identity).and_then(|sess| sess.channel_session().map_err(Into::into))
-                                    .and_then(Self::check_active);
+                                    .and_then(|c| Self::check_active(&settings.command, c));
 
-                                debug!("Steam Link watcher thread result: {:?}", res_active);
+                                debug!("SSH watcher thread result: {:?}", res_active);
                                 match res_active {
                                     Ok(res) => {
                                         // If we are active, reset retry counter for connection errors.
@@ -91,18 +93,18 @@ impl SteamLinkSource {
                                     Err(e) => {
                                         match opt_set_disabled_after {
                                             None => {
-                                                warn!("Steam Link watcher thread encountered an error in the connection: {}. Restarting attempts in {} seconds.", e, wait_timeout);
+                                                warn!("SSH watcher thread encountered an error in the connection: {}. Restarting attempts in {} seconds.", e, wait_timeout);
                                                 req.respond(Err(e)).ok();
                                             }
                                             Some(set_disabled_after) => {
                                                 opt_set_disabled_after = set_disabled_after.checked_sub(1);
                                                 match opt_set_disabled_after {
                                                     None => {
-                                                        warn!("Steam Link watcher thread continues to fail connecting. Assuming Link went offline.");
+                                                        warn!("SSH watcher thread continues to fail connecting. Assuming Link went offline.");
                                                         req.respond(Ok(false)).ok();
                                                     }
                                                     Some(set_disabled_after) => {
-                                                        warn!("Steam Link watcher thread encountered an error in the connection: {}. It may be offline now, retrying earliest in {} seconds. Max retries before assuming offline: {}", e, wait_timeout, set_disabled_after);
+                                                        warn!("SSH watcher thread encountered an error in the connection: {}. It may be offline now, retrying earliest in {} seconds. Max retries before assuming offline: {}", e, wait_timeout, set_disabled_after);
                                                         req.respond(Err(e)).ok();
                                                     }
                                                 }
@@ -112,7 +114,7 @@ impl SteamLinkSource {
                                     }
                                 }
                             } else {
-                                error!("Steam Link watcher thread failed reading from responder endpoint. Exiting thread.");
+                                error!("SSH watcher thread failed reading from responder endpoint. Exiting thread.");
                                 return;
                             }
                         }
@@ -122,24 +124,22 @@ impl SteamLinkSource {
                 match catch_result {
                     Err(panic) => {
                         error!(
-                            "Steam Link watcher thread panicked: {}. Restarting connection in {} seconds.",
+                            "SSH watcher thread panicked: {}. Restarting connection in {} seconds.",
                             panic_to_string(panic),
                             wait_timeout
                         );
                         tokio::time::sleep(Duration::from_secs(wait_timeout)).await;
                     }
                     Ok(()) => {
-                        panic!(
-                            "Steam Link watcher thread exited because of failed request/responder."
-                        );
+                        panic!("SSH watcher thread exited because of failed request/responder.");
                     }
                 };
             }
         });
     }
 
-    fn check_active(mut channel: Channel) -> Result<bool, anyhow::Error> {
-        channel.exec("sh -c 'ps x | grep -e streaming_client -e SteamLaunch | grep -v grep'")?;
+    fn check_active(command: &str, mut channel: Channel) -> Result<bool, anyhow::Error> {
+        channel.exec(command)?;
         let mut buffer = String::new();
         channel.read_to_string(&mut buffer)?;
         channel.wait_close()?;
@@ -152,7 +152,7 @@ impl SteamLinkSource {
 }
 
 #[async_trait]
-impl Source for SteamLinkSource {
+impl Source for SshSource {
     fn base_settings(&self) -> &SourceBaseSettings {
         self.settings.base()
     }

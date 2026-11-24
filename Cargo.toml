@@ -1,13 +1,13 @@
 [package]
 name = "personal-power-ctrl"
-version = "0.6.1"
+version = "0.7.0"
 edition = "2024"
 license = "GPL-3.0-or-later"
 
 [features]
 default = [
     "sink-hs100", "sink-kodi-rpc-cec", "sink-simple-post-api", "sink-snmp", "sink-ssh-generic", "sink-banlanx-led-controller",
-    "source-kodi", "source-steamlink", "source-soloist", "source-timer", "source-day-night",
+    "source-kodi", "source-ssh", "source-soloist", "source-timer", "source-day-night",
     "matrix"
 ]
 sink-hs100 = ["dep:hs100api"]
@@ -17,7 +17,7 @@ sink-snmp = ["dep:snmp2"]
 sink-ssh-generic = ["ssh"]
 sink-banlanx-led-controller = ["dep:banlanx-led-controller"]
 source-kodi = ["dep:kodi-jsonrpc-client", "dep:reqwest"]
-source-steamlink = ["dep:bidirectional-channel", "ssh"]
+source-ssh = ["dep:bidirectional-channel", "ssh"]
 source-soloist = ["dep:tokio-tungstenite", "dep:serde_json"]
 source-timer = ["dep:chrono"]
 source-day-night = ["dep:sunrise", "dep:chrono"]
