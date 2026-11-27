@@ -135,6 +135,9 @@ pub struct MapOfSourceSettings {
     #[cfg(feature = "source-soloist")]
     #[serde(default)]
     pub soloist: Box<[crate::source::soloist::Settings]>,
+    #[cfg(feature = "source-wavelength")]
+    #[serde(default)]
+    pub wavelength: Box<[crate::source::wavelength::Settings]>,
     #[cfg(feature = "source-timer")]
     #[serde(default)]
     pub timer: Box<[crate::source::timer::Settings]>,

@@ -24,6 +24,8 @@ pub mod soloist;
 pub mod ssh;
 #[cfg(feature = "source-timer")]
 pub mod timer;
+#[cfg(feature = "source-wavelength")]
+pub mod wavelength;
 
 #[derive(Debug, Clone)]
 #[repr(transparent)]
@@ -124,6 +126,8 @@ pub async fn create_sources(
     let all = all.chain(create_of_type(&source_config.ssh));
     #[cfg(feature = "source-soloist")]
     let all = all.chain(create_of_type(&source_config.soloist));
+    #[cfg(feature = "source-wavelength")]
+    let all = all.chain(create_of_type(&source_config.wavelength));
     #[cfg(feature = "source-timer")]
     let all = all.chain(create_of_type(&source_config.timer));
     #[cfg(feature = "source-day-night")]
