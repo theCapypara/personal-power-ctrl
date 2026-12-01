@@ -20,6 +20,11 @@ use tokio_stream::StreamExt;
 use tokio_stream::wrappers::WatchStream;
 use tracing::{Instrument, debug, error, info, info_span, instrument, trace, warn};
 
+#[cfg(feature = "systemd-watchdog")]
+pub(super) static LAST_SINK_PROCESSING: std::sync::LazyLock<
+    std::sync::Mutex<chrono::DateTime<chrono::Utc>>,
+> = std::sync::LazyLock::new(|| std::sync::Mutex::new(chrono::Utc::now()));
+
 #[atomic_enum]
 #[derive(PartialEq, Eq, Default)]
 enum PowerState {
@@ -228,6 +233,11 @@ impl State {
                 );
             }
             debug!("processing sinks...");
+
+            #[cfg(feature = "systemd-watchdog")]
+            {
+                *LAST_SINK_PROCESSING.lock().unwrap() = chrono::Utc::now();
+            }
 
             for state in self.sinks.values() {
                 let desired = state.desired_power_state.load(Ordering::Acquire);
